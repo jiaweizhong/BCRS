@@ -352,6 +352,23 @@ run_arm "uavdt_yolov5m_channel_pooled_max${SUFFIX}" \
   "models/cfg/esod/uavdt_yolov5m_channel_pooled_max.yaml" \
   --selector-loss coverage --lambda-cov 0.5 --pos-weight 2.0 --box-loss upstream --workers 2
 
+# Loss-only ablation (2026-12-02, ICASSP rebuttal, Reviewer 9172 P0) -- the
+# paper's Table 2 comparison (ESOD R0 vs. Dual-Max) changes BOTH the
+# selector architecture (Segmenter -> ChannelPooledMaxEvidenceSegmenter) and
+# the selector loss (upstream/BCE -> coverage) at once, so it cannot isolate
+# which one drives the Very Tiny recall gain. The existing R0-vs-semantic-
+# only pair (line 206/212 above) already isolates the loss on the SINGLE-
+# evidence Segmenter architecture, but the reviewer specifically asked for
+# this held fixed at Dual-Max, not Segmenter -- that pair does not answer
+# this question. This arm is the missing cell: identical cfg/box-loss/
+# workers to arm 9 above, only --selector-loss changes (upstream/BCE,
+# dropping --lambda-cov/--pos-weight since both are coverage-only per their
+# own --help text) -- isolates the loss function's effect with the Dual-Max
+# architecture held fixed, the comparison the rebuttal text promises.
+run_arm "uavdt_yolov5m_channel_pooled_max_bce${SUFFIX}" \
+  "models/cfg/esod/uavdt_yolov5m_channel_pooled_max.yaml" \
+  --box-loss upstream --workers 2
+
 # concat-only-softor: same evidence branches as arm (5)/the max-fusion probe
 # above, but ChannelPooledSoftOrEvidenceSegmenter (noisy-OR via logsumexp,
 # see that class's own docstring) replaces torch.max. Only worth launching
