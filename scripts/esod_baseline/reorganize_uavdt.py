@@ -137,11 +137,18 @@ def main() -> None:
     for split, split_file_name in SPLIT_FILES.items():
         flat_by_split[split] = reorganize(raw_root, out_root, split, split_file_name)
 
+    split_dir = out_root / "split"
+    split_dir.mkdir(parents=True, exist_ok=True)
+    for split, flat_paths in flat_by_split.items():
+        split_file = split_dir / SPLIT_FILES[split]
+        split_file.write_text(
+            "".join(str(p) + "\n" for p in flat_paths), encoding="utf-8"
+        )
+        print(f"[{split}] wrote {len(flat_paths)} paths -> {split_file}")
+
     # Regenerate the downsampled training list against the FLATTENED paths,
     # same every-10th stride prepare_uavdt() used on the raw (pre-flatten) list.
     train_ds = flat_by_split["train"][::10]
-    split_dir = out_root / "split"
-    split_dir.mkdir(parents=True, exist_ok=True)
     (split_dir / "train_ds.txt").write_text(
         "".join(str(p) + "\n" for p in train_ds), encoding="utf-8"
     )
