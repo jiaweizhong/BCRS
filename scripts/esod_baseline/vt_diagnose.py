@@ -158,9 +158,17 @@ def main():
     print(f"predictions.json: {len(preds_raw)} rows")
 
     preds_by_image = defaultdict(list)
+    # test.py's UAVDT branch writes image_id as "<split>_<stem>" (disambiguates
+    # frame numbers reused across videos once flattened into one images/<split>/
+    # dir, where path.parent.stem is just the split name) -- strip that prefix
+    # back off so it matches this script's bare-stem GT key below. No-op for
+    # every other dataset, whose image_id is already the bare stem.
+    split_prefix = os.path.basename(os.path.normpath(labels_dir)) + "_"
     for row in preds_raw:
-        image_id = row["image_id"]
-        key = str(int(image_id)) if str(image_id).isdigit() else str(image_id)
+        image_id = str(row["image_id"])
+        if image_id.startswith(split_prefix):
+            image_id = image_id[len(split_prefix) :]
+        key = str(int(image_id)) if image_id.isdigit() else image_id
         preds_by_image[key].append(
             {
                 "class_id": int(row["category_id"]),

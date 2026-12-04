@@ -186,7 +186,11 @@ def load_ground_truth(
 
 
 def load_predictions(
-    prediction_path: Path, *, confidence_threshold: float, class_names: tuple[str, ...]
+    prediction_path: Path,
+    *,
+    confidence_threshold: float,
+    class_names: tuple[str, ...],
+    split_prefix: str = "",
 ) -> list[Prediction]:
     payload = json.loads(prediction_path.read_text(encoding="utf-8"))
     if not isinstance(payload, list):
@@ -201,7 +205,10 @@ def load_predictions(
         if not math.isfinite(score) or score < confidence_threshold:
             continue
         try:
-            image_key = _canonical_key(row["image_id"])
+            raw_image_id = str(row["image_id"])
+            if split_prefix and raw_image_id.startswith(split_prefix):
+                raw_image_id = raw_image_id[len(split_prefix) :]
+            image_key = _canonical_key(raw_image_id)
             class_id = int(row["category_id"])
             x, y, width, height = map(float, row["bbox"])
         except (KeyError, TypeError, ValueError) as exc:
@@ -291,10 +298,17 @@ def audit_predictions(
         raise ValueError("iou_threshold must be in (0, 1]")
 
     targets = load_ground_truth(Path(labels_dir), Path(images_dir), class_names)
+    # test.py's UAVDT branch writes image_id as "<split>_<stem>" (path.parent.stem
+    # is just the split name once flattened into one images/<split>/ dir) to
+    # disambiguate frame numbers reused across videos -- strip that prefix back
+    # off so it matches the bare-stem keys _image_index()/load_ground_truth()
+    # use below. No-op for every other dataset, whose image_id is already bare.
+    split_prefix = Path(images_dir).name + "_"
     predictions = load_predictions(
         Path(pred_json_path),
         confidence_threshold=confidence_threshold,
         class_names=class_names,
+        split_prefix=split_prefix,
     )
     valid_image_keys = set(_image_index(Path(images_dir)))
     unknown_image_keys = sorted({p.image_key for p in predictions} - valid_image_keys)
